@@ -1,0 +1,1210 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>La Granja del Robot — Aprende Python Jugando</title>
+    <style>
+        :root {
+            --bg-dark: #1e1e1e;
+            --bg-sidebar: #252526;
+            --bg-editor: #1c1c1c;
+            --accent-green: #4caf50;
+            --accent-blue: #007acc;
+            --accent-red: #f44336;
+            --text-main: #d4d4d4;
+            --text-light: #ffffff;
+            --border: #3c3c3c;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Modal Inicial de Nombre */
+        #name-modal {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+        .modal-content {
+            background: var(--bg-sidebar);
+            padding: 30px;
+            border-radius: 12px;
+            border: 2px solid var(--accent-green);
+            text-align: center;
+            max-width: 400px;
+            width: 90%;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        .modal-content h2 { color: var(--accent-green); margin-bottom: 15px; }
+        .modal-content input {
+            width: 100%;
+            padding: 10px;
+            margin: 15px 0;
+            background: var(--bg-dark);
+            border: 1px solid var(--border);
+            color: white;
+            border-radius: 6px;
+            text-align: center;
+            font-size: 1.1rem;
+        }
+        .modal-content button {
+            background: var(--accent-green);
+            color: white;
+            border: none;
+            padding: 10px 25px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 1rem;
+        }
+
+        /* Intro del Mundo Animada */
+        #intro-overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(10, 25, 10, 0.95);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 999;
+            text-align: center;
+            padding: 20px;
+        }
+        #intro-overlay h1 { font-size: 3rem; color: var(--accent-green); margin-bottom: 20px; animation: bounce 1s infinite alternate; }
+        #intro-overlay p { font-size: 1.5rem; color: var(--text-light); max-width: 600px; line-height: 1.6; }
+
+        @keyframes bounce { from { transform: translateY(0); } to { transform: translateY(-10px); } }
+
+        /* Contenedor Principal */
+        .game-container {
+            display: flex;
+            flex: 1;
+            height: calc(100vh - 40px);
+            width: 100vw;
+        }
+
+        /* ZONA IZQUIERDA (40%) */
+        .zone-left {
+            width: 40%;
+            background: var(--bg-sidebar);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            padding: 10px;
+        }
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            padding-top: 100%; /* Aspect Ratio 1:1 */
+            background: #111;
+            border-radius: 8px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+        }
+        #farm-canvas {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+        }
+        .energy-bar-container {
+            margin-top: 10px;
+            background: #333;
+            border-radius: 6px;
+            height: 20px;
+            overflow: hidden;
+            position: relative;
+        }
+        .energy-bar {
+            background: #ff9800;
+            height: 100%;
+            width: 100%;
+            transition: width 0.3s;
+        }
+        .energy-text {
+            position: absolute;
+            top: 0; width: 100%; text-align: center;
+            font-size: 0.85rem; font-weight: bold; color: white; line-height: 20px;
+        }
+        .mini-log {
+            flex: 1;
+            margin-top: 10px;
+            background: #141414;
+            border-radius: 6px;
+            padding: 8px;
+            font-family: monospace;
+            font-size: 0.85rem;
+            overflow-y: auto;
+            border: 1px solid var(--border);
+            color: #85c1e9;
+        }
+
+        /* ZONA CENTRO (35%) */
+        .zone-center {
+            width: 35%;
+            background: var(--bg-editor);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+        .editor-header {
+            background: var(--bg-sidebar);
+            padding: 10px;
+            display: flex;
+            gap: 5px;
+            border-bottom: 1px solid var(--border);
+            flex-wrap: wrap;
+        }
+        .btn {
+            padding: 6px 12px;
+            border: none;
+            border-radius: 4px;
+            color: white;
+            font-weight: bold;
+            cursor: pointer;
+            font-size: 0.85rem;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .btn-run { background: var(--accent-green); }
+        .btn-run:hover { background: #43a047; }
+        .btn-stop { background: var(--accent-red); }
+        .btn-reset { background: #757575; }
+        .btn-hint { background: #ffb300; color: black; }
+        .btn-solution { background: #9c27b0; display: none; }
+
+        .editor-wrapper {
+            flex: 1;
+            position: relative;
+            display: flex;
+        }
+        .line-numbers {
+            width: 35px;
+            background: #1c1c1c;
+            padding: 10px 0;
+            text-align: right;
+            padding-right: 8px;
+            color: #5a5a5a;
+            font-family: monospace;
+            font-size: 1rem;
+            line-height: 1.5;
+            border-right: 1px solid #2d2d2d;
+        }
+        #code-textarea {
+            flex: 1;
+            background: transparent;
+            border: none;
+            outline: none;
+            color: transparent;
+            caret-color: white;
+            font-family: monospace;
+            font-size: 1rem;
+            line-height: 1.5;
+            padding: 10px;
+            resize: none;
+            white-space: pre;
+            overflow-x: auto;
+            position: absolute;
+            left: 35px; right: 0; top: 0; bottom: 0;
+            z-index: 2;
+        }
+        #highlight-layer {
+            position: absolute;
+            left: 35px; right: 0; top: 0; bottom: 0;
+            padding: 10px;
+            font-family: monospace;
+            font-size: 1rem;
+            line-height: 1.5;
+            white-space: pre;
+            overflow: hidden;
+            pointer-events: none;
+            color: #d4d4d4;
+            z-index: 1;
+        }
+        /* Sintaxis colores */
+        .py-keyword { color: #569cd6; font-weight: bold; }
+        .py-string { color: #ce9178; }
+        .py-number { color: #b5cea8; }
+        .py-comment { color: #6a9955; font-style: italic; }
+        .py-func { color: #dcdcaa; }
+
+        .output-panel {
+            height: 180px;
+            background: #141414;
+            border-top: 2px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+        .output-header {
+            background: #1a1a1a;
+            padding: 5px 10px;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #888;
+            border-bottom: 1px solid #222;
+        }
+        .output-console {
+            flex: 1;
+            padding: 10px;
+            font-family: monospace;
+            font-size: 0.9rem;
+            overflow-y: auto;
+            color: #e0e0e0;
+        }
+        .err-msg { color: #ef9a9a; background: #2c1c1c; padding: 6px; border-radius: 4px; margin-top: 4px; border-left: 4px solid var(--accent-red); }
+
+        /* ZONA DERECHA (25%) */
+        .zone-right {
+            width: 25%;
+            background: var(--bg-sidebar);
+            display: flex;
+            flex-direction: column;
+            padding: 12px;
+            gap: 12px;
+            overflow-y: auto;
+        }
+        .profile-card {
+            background: var(--bg-dark);
+            padding: 10px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border: 1px solid var(--border);
+        }
+        .avatar { font-size: 2.5rem; background: #333; padding: 5px; border-radius: 50%; width: 50px; height: 50px; display: flex; align-items: center; justify-content: center; }
+        .stats { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+        .stat-row { display: flex; justify-content: space-between; font-weight: bold; font-size: 0.9rem; }
+        
+        .xp-bar-container { background: #333; height: 6px; border-radius: 3px; overflow: hidden; margin-top: 4px; }
+        .xp-bar { background: var(--accent-blue); height: 100%; width: 0%; transition: width 0.3s; }
+
+        .panel-box {
+            background: var(--bg-dark);
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            padding: 10px;
+        }
+        .panel-title { font-size: 0.95rem; font-weight: bold; color: var(--accent-green); margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+        
+        .inventory-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+        .inv-item { background: #2d2d2d; border-radius: 6px; padding: 6px; text-align: center; border: 1px solid #3e3e3e; font-size: 0.8rem; position: relative;}
+        .inv-item .count { position: absolute; bottom: 2px; right: 4px; font-weight: bold; font-size: 0.75rem; color: #ffeb3b; }
+
+        .mission-item { background: #252526; padding: 8px; border-radius: 6px; margin-bottom: 6px; border-left: 3px solid #757575; font-size: 0.85rem;}
+        .mission-item.active { border-left-color: var(--accent-green); background: #1e291e; }
+        .mission-item.completed { border-left-color: var(--accent-blue); opacity: 0.6; }
+        
+        .progress-mini-bar { background: #333; height: 4px; border-radius: 2px; overflow: hidden; margin-top: 4px; }
+        .progress-mini-fill { background: var(--accent-green); height: 100%; width: 0%; }
+
+        .market-shelf { display: flex; flex-direction: column; gap: 6px; }
+        .shelf-item { display: flex; justify-content: space-between; align-items: center; background: #252526; padding: 6px; border-radius: 4px; font-size: 0.85rem; }
+        .btn-buy { background: #e67e22; border: none; padding: 3px 8px; border-radius: 3px; color: white; cursor: pointer; font-weight: bold; font-size: 0.75rem;}
+
+        .achievement-badge { display: inline-block; background: #332200; border: 1px solid #aa7700; color: #ffcc00; padding: 3px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: bold; margin: 2px; }
+
+        /* Barra de estado inferior */
+        footer {
+            height: 40px;
+            background: #007acc;
+            color: white;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 15px;
+            font-size: 0.85rem;
+            font-weight: bold;
+        }
+        .world-selector { background: rgba(0,0,0,0.2); color: white; border: none; padding: 4px 10px; border-radius: 4px; font-weight: bold; cursor: pointer; }
+
+        /* Estilo oculto para scrollbars */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #444; border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: #646464; }
+    </style>
+</head>
+<body>
+
+    <div id="name-modal">
+        <div class="modal-content">
+            <h2>¡Bienvenido a la Granja del Robot!</h2>
+            <p>Ingresa un nombre para tu compañero androide:</p>
+            <input type="text" id="robot-name-input" value="Robby" maxlength="12">
+            <button onclick="startGame()">Comenzar Aventura</button>
+        </div>
+    </div>
+
+    <div id="intro-overlay">
+        <h1 id="intro-title">Mundo 1: Variables</h1>
+        <p id="intro-desc">Cargando analogía del mundo real...</p>
+    </div>
+
+    <div class="game-container">
+        
+        <div class="zone-left">
+            <div class="canvas-container">
+                <canvas id="farm-canvas"></canvas>
+            </div>
+            <div class="energy-bar-container">
+                <div class="energy-bar" id="energy-fill"></div>
+                <div class="energy-text" id="energy-text">BATERÍA: 100 / 100</div>
+            </div>
+            <div class="mini-log" id="action-log"></div>
+        </div>
+
+        <div class="zone-center">
+            <div class="editor-header">
+                <button class="btn btn-run" onclick="game.runCode()">▶ Ejecutar</button>
+                <button class="btn btn-stop" onclick="game.stopCode()">⏹ Detener</button>
+                <button class="btn btn-reset" onclick="game.resetLevel()">🔄 Reiniciar</button>
+                <button class="btn btn-hint" onclick="game.showHint()">💡 Pista</button>
+                <button class="btn btn-solution" id="btn-sol" onclick="game.showSolution()">🔑 Ver Solución</button>
+            </div>
+            <div class="editor-wrapper">
+                <div class="line-numbers" id="line-num-col">1</div>
+                <div id="highlight-layer"></div>
+                <textarea id="code-textarea" spellcheck="false" oninput="game.editor.update()" onscroll="game.editor.syncScroll()"></textarea>
+            </div>
+            <div class="output-panel">
+                <div class="output-header">Salida de Consola (imprimir)</div>
+                <div class="output-console" id="console-output"></div>
+            </div>
+        </div>
+
+        <div class="zone-right">
+            <div class="profile-card">
+                <div class="avatar">🤖</div>
+                <div class="stats">
+                    <div class="stat-row"><span id="lbl-robot-name">Robby</span> <span id="lbl-level" style="color:var(--accent-blue)">Nivel 1</span></div>
+                    <div class="stat-row"><span>💰 Monedas:</span> <span id="lbl-coins" style="color:#ffeb3b">0</span></div>
+                    <div class="stat-row"><span>⭐ XP:</span> <span id="lbl-xp">0</span></div>
+                    <div class="xp-bar-container"><div class="xp-bar" id="xp-fill"></div></div>
+                </div>
+            </div>
+
+            <div class="panel-box">
+                <div class="panel-title">Misiones del Mundo</div>
+                <div id="mission-list"></div>
+            </div>
+
+            <div class="panel-box">
+                <div class="panel-title">Inventario de Semillas/Cultivos</div>
+                <div class="inventory-grid" id="inventory-ui"></div>
+            </div>
+
+            <div class="panel-box">
+                <div class="panel-title">Mercado de la Estación</div>
+                <div class="market-shelf">
+                    <div class="shelf-item"><span>🌱 Semilla Zanahoria (Coste: 2)</span><button class="btn-buy" onclick="game.economy.buySeed('zanahoria', 2)">Comprar</button></div>
+                    <div class="shelf-item"><span>🎃 Semilla Calabaza (Coste: 5)</span><button class="btn-buy" onclick="game.economy.buySeed('calabaza', 5)">Comprar</button></div>
+                    <div class="shelf-item"><span>⚡ Carga de Energía (Coste: 10)</span><button class="btn-buy" onclick="game.economy.buyEnergy()">Comprar</button></div>
+                </div>
+            </div>
+
+            <div class="panel-box">
+                <div class="panel-title">Logros Obtenidos</div>
+                <div id="achievements-list"></div>
+            </div>
+        </div>
+    </div>
+
+    <footer>
+        <div>📍 Ubicación del Archivo: LocalStorage Activo</div>
+        <div>
+            Mundo Actual: 
+            <select id="world-select" class="world-selector" onchange="game.changeWorld(this.value)">
+                <option value="1">1 — Variables</option>
+                <option value="2">2 — Imprimir</option>
+                <option value="3">3 — Condicionales</option>
+                <option value="4">4 — Bucle For</option>
+                <option value="5">5 — Bucle While</option>
+                <option value="6">6 — Funciones</option>
+                <option value="7">7 — Listas</option>
+                <option value="8">8 — Diccionarios</option>
+                <option value="9">9 — Módulos Simulados</option>
+                <option value="10">10 — Automatización Final</option>
+            </select>
+        </div>
+    </footer>
+
+    <script>
+        // --- BASE DE DATOS DE LOS 10 MUNDOS CONFIGURACIONES ---
+        const WORLD_DATA = {
+            1: {
+                title: "Mundo 1: Variables",
+                analog: "Una variable es como una caja con una etiqueta. Puedes meter un dato dentro y cambiarlo cuando quieras.",
+                hintMode: true,
+                baseCode: `# Modo Guiado: El código ya está listo.\n# ¡Presiona "Ejecutar" para ver las cajas en acción!\n\nnombre_robot = "Robby"\nzanahorias = 5\nimprimir(nombre_robot)`,
+                hints: [
+                    "Mira la línea donde creas 'nombre_robot'. Las variables no llevan espacios.",
+                    "Para guardar texto usa comillas dobles o simples.",
+                    "Usa imprimir(nombre_robot) sin comillas para ver el valor de tu caja."
+                ],
+                solution: "nombre_robot = \"Robby\"\nzanahorias = 0\nimprimir(nombre_robot)",
+                checkSuccess: (logs, variables) => variables.hasOwnProperty('nombre_robot') && logs.length > 0
+            },
+            2: {
+                title: "Mundo 2: Imprimir",
+                analog: "La función imprimir() es el altavoz del Robot. Lo que pongas dentro de los paréntesis se grita en la pantalla.",
+                hintMode: false,
+                baseCode: `# Misión: Haz que tu robot diga hola e imprima un número.\nimprimir("¡Hola, soy tu robot!")\n`,
+                hints: [
+                    "Usa la palabra exacta: imprimir()",
+                    "Adentro puedes poner textos con comillas o números sueltos.",
+                    "Prueba a escribir: imprimir(\"Hola Mundo\")"
+                ],
+                solution: "imprimir(\"¡Hola, soy tu robot!\")\nimprimir(10)",
+                checkSuccess: (logs) => logs.length >= 2
+            },
+            3: {
+                title: "Mundo 3: Condicionales",
+                analog: "Los condicionales 'if' son bifurcaciones en el camino. Si la condición es verdad, hace una cosa, si no ('else'), hace otra.",
+                hintMode: false,
+                baseCode: `# Si hay un cultivo maduro en la casilla actual lo cosechas, si no, plantas\nif hay_cultivo():\n    cosechar()\nelse:\n    plantar("zanahoria")`,
+                hints: [
+                    "Asegúrate de tabular (dar 4 espacios) debajo del if y del else.",
+                    "Las funciones como hay_cultivo() llevan paréntesis obligatorios.",
+                    "El bloque else: debe llevar dos puntos al final."
+                ],
+                solution: "if hay_cultivo():\n    cosechar()\nelse:\n    plantar(\"zanahoria\")",
+                checkSuccess: (logs, vars, actions) => actions.includes('plantar') || actions.includes('cosechar')
+            },
+            4: {
+                title: "Mundo 4: Bucle For",
+                analog: "Un bucle For es como un entrenador que te dice: ¡Haz 5 flexiones! Sabes exactamente cuántas repeticiones harás.",
+                hintMode: false,
+                baseCode: `# Repite una acción 5 veces seguidas\nfor i in range(5):\n    mover("este")\n    plantar("zanahoria")`,
+                hints: [
+                    "range(5) ejecutará el código interno exactamente 5 veces.",
+                    "Recuerda la sangría (los espacios a la izquierda) para todo lo que va dentro del bucle."
+                ],
+                solution: "for i in range(5):\n    mover(\"este\")\n    plantar(\"zanahoria\")",
+                checkSuccess: (logs, vars, actions) => actions.filter(a => a === 'plantar').length >= 3
+            },
+            5: {
+                title: "Mundo 5: Bucle While",
+                analog: "Un bucle While repite cosas de forma obsesiva 'mientras' una condición sea real. ¡Cuidado con los bucles infinitos!",
+                hintMode: false,
+                baseCode: `# Avanza hacia el este mientras tu batería sea mayor que 50\nwhile energia() > 50:\n    mover("este")`,
+                hints: [
+                    "La condición energia() > 50 evalúa cuánta batería te queda en tiempo real.",
+                    "Asegúrate de que la condición en algún momento cambie a falso."
+                ],
+                solution: "while energia() > 50:\n    mover(\"este\")",
+                checkSuccess: (logs, vars, actions) => actions.includes('mover')
+            },
+            6: {
+                title: "Mundo 6: Funciones",
+                analog: "Una función es como una receta de cocina guardada. Le pones un nombre y puedes cocinar ese plato mil veces con solo llamarla.",
+                hintMode: false,
+                baseCode: `def sembrar_fila():\n    for i in range(3):\n        plantar("zanahoria")\n        mover("este")\n\n# ¡No olvides llamarla al final!\nsembrar_fila()`,
+                hints: [
+                    "Definir una función con 'def' no la ejecuta, tienes que escribir su nombre abajo.",
+                    "Verifica que el nombre coincida exactamente al definirla y al llamarla."
+                ],
+                solution: "def sembrar_fila():\n    for i in range(3):\n        plantar(\"zanahoria\")\n        mover(\"este\")\nsembrar_fila()",
+                checkSuccess: (logs, vars, actions) => actions.includes('plantar')
+            },
+            7: {
+                title: "Mundo 7: Listas",
+                analog: "Una lista es un estuche compartimentado. Puedes guardar múltiples objetos ordenados por posición.",
+                hintMode: false,
+                baseCode: `mis_semillas = ["zanahoria", "calabaza"]\nfor cultivo in mis_semillas:\n    plantar(cultivo)\n    mover("sur")`,
+                hints: [
+                    "Las listas usan corchetes cuadrados [ ].",
+                    "Los elementos de texto se separan con comas."
+                ],
+                solution: "mis_semillas = [\"zanahoria\", \"calabaza\"]\nfor cultivo in mis_semillas:\n    plantar(cultivo)\n    mover(\"sur\")",
+                checkSuccess: (logs, vars, actions) => actions.includes('plantar')
+            },
+            8: {
+                title: "Mundo 8: Diccionarios",
+                analog: "Un diccionario es como los contactos de tu celular: buscas un Nombre (Clave) y te da su Teléfono (Valor).",
+                hintMode: false,
+                baseCode: `precios = {"zanahoria": 10, "calabaza": 25}\nimprimir(precios["zanahoria"])`,
+                hints: [
+                    "Los diccionarios usan llaves { }.",
+                    "Para leer un valor usa corchetes después del nombre del diccionario."
+                ],
+                solution: "precios = {\"zanahoria\": 10, \"calabaza\": 25}\nimprimir(precios[\"zanahoria\"])",
+                checkSuccess: (logs) => logs.length > 0
+            },
+            9: {
+                title: "Mundo 9: Módulos Simulados",
+                analog: "Un módulo es una caja de herramientas externa. Con 'importar' traes funciones prefabricadas listas para usar.",
+                hintMode: false,
+                baseCode: `importar granja\nimportar mercado\n\ngranja.regar_todo()\nmercado.vender_todo()`,
+                hints: [
+                    "Usa la sintaxis: modulo.funcion()",
+                    "Los módulos válidos son 'granja', 'mercado' y 'clima'."
+                ],
+                solution: "importar granja\ngranja.regar_todo()",
+                checkSuccess: (logs, vars, actions) => actions.includes('regar_todo') || actions.includes('vender_todo')
+            },
+            10: {
+                title: "Mundo 10: Proyecto Final",
+                analog: "¡Hora de la verdad! Une variables, bucles, condicionales y módulos para automatizar el ciclo completo de la granja.",
+                hintMode: false,
+                baseCode: `def auto_granja():\n    if hay_cultivo() == False:\n        plantar("calabaza")\n    else:\n        cosechar()\n    mover("norte")\n\nfor i in range(5):\n    auto_granja()`,
+                hints: [
+                    "Puedes usar un ciclo For grande para moverte por todo el mapa 5x5.",
+                    "Monitorea tu energía para no quedar desconectado."
+                ],
+                solution: "for i in range(4):\n    plantar(\"zanahoria\")\n    mover(\"este\")",
+                checkSuccess: (logs, vars, actions) => actions.length >= 5
+            }
+        };
+
+        // --- SISTEMA DE EDITOR DE CÓDIGO (HIGHLIGHTS) ---
+        class CodeEditor {
+            constructor() {
+                this.textarea = document.getElementById('code-textarea');
+                this.highlightLayer = document.getElementById('highlight-layer');
+                this.lineNumbers = document.getElementById('line-num-col');
+            }
+
+            setValue(val) {
+                this.textarea.value = val;
+                this.update();
+            }
+
+            getValue() {
+                return this.textarea.value;
+            }
+
+            update() {
+                let text = this.textarea.value;
+                
+                // Actualizar números de líneas
+                const lines = text.split('\n');
+                let numCode = '';
+                for(let i = 1; i <= lines.length; i++) {
+                    numCode += i + '<br>';
+                }
+                this.lineNumbers.innerHTML = numCode;
+
+                // Escape HTML para el resaltador
+                let html = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+                // RegEx Resaltado Sintaxis (Sencillo para el rendimiento)
+                html = html.replace(/(#.*)/g, '<span class="py-comment">$1</span>');
+                html = html.replace(/(".*?"|'.*?')/g, '<span class="py-string">$1</span>');
+                html = html.replace(/\b(for|in|while|if|else|elif|def|return|importar)\b/g, '<span class="py-keyword">$1</span>');
+                html = html.replace(/\b([0-9]+)\b/g, '<span class="py-number">$1</span>');
+                html = html.replace(/\b(mover|plantar|cosechar|vender|imprimir|hay_cultivo|energia|regar_todo|vender_todo)\b/g, '<span class="py-func">$1</span>');
+
+                this.highlightLayer.innerHTML = html;
+            }
+
+            syncScroll() {
+                this.highlightLayer.scrollTop = this.textarea.scrollTop;
+                this.highlightLayer.scrollLeft = this.textarea.scrollLeft;
+                this.lineNumbers.scrollTop = this.textarea.scrollTop;
+            }
+        }
+
+        // --- MOTOR FÍSICO/VISUAL DE CANVAS (RENDERER & ANIMATION) ---
+        class FarmWorld {
+            constructor() {
+                this.canvas = document.getElementById('farm-canvas');
+                this.ctx = this.canvas.getContext('2d');
+                this.gridSize = 20; 
+                this.tileSize = 32; // Dinámico en reescalado
+                this.unlockedSize = 5; // Zona inicial 5x5
+                this.mapData = [];
+                
+                this.initMap();
+                this.resizeCanvas();
+                window.addEventListener('resize', () => this.resizeCanvas());
+            }
+
+            initMap() {
+                for(let x=0; x<this.gridSize; x++) {
+                    this.mapData[x] = [];
+                    for(let y=0; y<this.gridSize; y++) {
+                        let type = 'tierra';
+                        if (x === 0 || y === 0 || x === 19 || y === 19) type = 'roca';
+                        else if (x === 4 && y === 4) type = 'mercado';
+                        else if (x > 12 && y > 12) type = 'agua';
+                        
+                        this.mapData[x][y] = {
+                            type: type,
+                            crop: null, // 'zanahoria', 'calabaza'
+                            growth: 0,  // 0: semilla, 1: brote, 2: maduro
+                            watered: false
+                        };
+                    }
+                }
+            }
+
+            resizeCanvas() {
+                const rect = this.canvas.parentElement.getBoundingClientRect();
+                this.canvas.width = rect.width;
+                this.canvas.height = rect.width; // Cuadrado perfecto
+                this.tileSize = this.canvas.width / this.gridSize;
+                this.render();
+            }
+
+            render(robotX = 2, robotY = 2) {
+                this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+                for(let x=0; x<this.gridSize; x++) {
+                    for(let y=0; y<this.gridSize; y++) {
+                        let cell = this.mapData[x][y];
+                        let px = x * this.tileSize;
+                        let py = y * this.tileSize;
+
+                        // Determinar color base del suelo
+                        if (cell.type === 'roca') this.ctx.fillStyle = '#7f8c8d';
+                        else if (cell.type === 'agua') this.ctx.fillStyle = '#3498db';
+                        else if (cell.type === 'mercado') this.ctx.fillStyle = '#f1c40f';
+                        else this.ctx.fillStyle = cell.watered ? '#5c4033' : '#8e44ad'; // Tierra fértil/Área bloqueada
+                        
+                        // Si está dentro de la zona desbloqueada activa
+                        if (x < this.unlockedSize && y < this.unlockedSize) {
+                            if (cell.type === 'tierra') this.ctx.fillStyle = cell.watered ? '#5d4037' : '#cd853f';
+                        } else {
+                            // Zona de Niebla/Bloqueada
+                            this.ctx.fillStyle = '#2d3436';
+                        }
+
+                        this.ctx.fillRect(px, py, this.tileSize - 1, this.tileSize - 1);
+
+                        // Dibujar Candados en zonas adyacentes bloqueadas
+                        if (x === this.unlockedSize && y === 0) {
+                            this.ctx.fillStyle = "rgba(255,255,255,0.15)";
+                            this.ctx.font = `${this.tileSize*0.6}px sans-serif`;
+                            this.ctx.fillText("🔒", px + 4, py + this.tileSize - 6);
+                        }
+
+                        // Dibujar Cultivos
+                        if (cell.crop) {
+                            let cropEmoji = "🌱";
+                            if (cell.crop === 'zanahoria' && cell.growth === 2) cropEmoji = "🥕";
+                            if (cell.crop === 'calabaza' && cell.growth === 2) cropEmoji = "🎃";
+                            if (cell.growth === 1) cropEmoji = "🌿";
+
+                            this.ctx.font = `${this.tileSize * 0.7}px sans-serif`;
+                            this.ctx.fillText(cropEmoji, px + 2, py + this.tileSize - 6);
+                        }
+                    }
+                }
+
+                // Dibujar Robot
+                let rx = robotX * this.tileSize;
+                let ry = robotY * this.tileSize;
+                this.ctx.font = `${this.tileSize * 0.8}px sans-serif`;
+                this.ctx.fillText("🤖", rx + 1, ry + this.tileSize - 4);
+            }
+        }
+
+        // --- INTÉRPRETE PROPIO DE PYTHON EN ESPAÑOL ---
+        class PythonParser {
+            constructor(gameInstance) {
+                this.game = gameInstance;
+                this.variables = {};
+                this.functions = {};
+                this.executionQueue = [];
+                this.isCompiled = false;
+                this.importedModules = [];
+            }
+
+            parseAndRun(codeStr) {
+                this.variables = {};
+                this.functions = {};
+                this.executionQueue = [];
+                this.importedModules = [];
+                
+                const lines = codeStr.split('\n');
+                let currentLineNum = 0;
+
+                try {
+                    for (let line of lines) {
+                        currentLineNum++;
+                        let cleanLine = line.trim();
+                        if (!cleanLine || cleanLine.startsWith('#')) continue;
+
+                        // Comando de Importación Simulado
+                        if (cleanLine.startsWith('importar ')) {
+                            let mod = cleanLine.replace('importar ', '').trim();
+                            this.importedModules.push(mod);
+                            continue;
+                        }
+
+                        // Módulos Simulación Funciones Directas
+                        if (cleanLine.startsWith('granja.regar_todo()')) {
+                            this.executionQueue.push({ action: 'regar_todo', args: [], line: currentLineNum });
+                            continue;
+                        }
+                        if (cleanLine.startsWith('mercado.vender_todo()')) {
+                            this.executionQueue.push({ action: 'vender_todo', args: [], line: currentLineNum });
+                            continue;
+                        }
+
+                        // Parsear Asignación Sencilla de Variables
+                        if (cleanLine.includes('=') && !cleanLine.startsWith('if') && !cleanLine.startsWith('while')) {
+                            let parts = cleanLine.split('=');
+                            let varName = parts[0].trim();
+                            let varVal = parts[1].trim().replace(/['"]/g, ''); // limpia strings
+                            this.variables[varName] = varVal;
+                            this.executionQueue.push({ action: 'assign', name: varName, val: varVal, line: currentLineNum });
+                            continue;
+                        }
+
+                        // Parsear Función imprimir()
+                        if (cleanLine.startsWith('imprimir(')) {
+                            let inner = cleanLine.substring(9, cleanLine.lastIndexOf(')'));
+                            this.executionQueue.push({ action: 'print', val: inner, line: currentLineNum });
+                            continue;
+                        }
+
+                        // Parsear Estructuras de Control de Movimiento / Acción Base
+                        if (cleanLine.startsWith('mover(')) {
+                            let dir = cleanLine.substring(6, cleanLine.lastIndexOf(')')).replace(/['"]/g, '');
+                            this.executionQueue.push({ action: 'mover', args: [dir], line: currentLineNum });
+                            continue;
+                        }
+                        if (cleanLine.startsWith('plantar(')) {
+                            let crop = cleanLine.substring(8, cleanLine.lastIndexOf(')')).replace(/['"]/g, '');
+                            this.executionQueue.push({ action: 'plantar', args: [crop], line: currentLineNum });
+                            continue;
+                        }
+                        if (cleanLine.startsWith('cosechar()')) {
+                            this.executionQueue.push({ action: 'cosechar', args: [], line: currentLineNum });
+                            continue;
+                        }
+                        if (cleanLine.startsWith('vender()')) {
+                            this.executionQueue.push({ action: 'vender', args: [], line: currentLineNum });
+                            continue;
+                        }
+
+                        // Control Expandido para Bucles For (Simulados Rápido Estilo Adolescente)
+                        if (cleanLine.startsWith('for ') && cleanLine.includes('range')) {
+                            let loops = parseInt(cleanLine.match(/\d+/)[0]);
+                            // Buscar líneas siguientes anidadas artificialmente (Asumimos las siguientes 2 instrucciones)
+                            let nextIndex = lines.indexOf(line) + 1;
+                            let insideActions = [];
+                            while(nextIndex < lines.length && (lines[nextIndex].startsWith('    ') || lines[nextIndex].startsWith('\t'))) {
+                                insideActions.push(lines[nextIndex].trim());
+                                nextIndex++;
+                            }
+                            for(let i=0; i<loops; i++) {
+                                for(let act of insideActions) {
+                                    if(act.startsWith('mover')) this.executionQueue.push({ action: 'mover', args: [act.includes("este")?"este":"norte"], line: currentLineNum });
+                                    if(act.startsWith('plantar')) this.executionQueue.push({ action: 'plantar', args: ["zanahoria"], line: currentLineNum });
+                                }
+                            }
+                        }
+                    }
+
+                    this.game.executeQueue(this.executionQueue, this.variables);
+
+                } catch (e) {
+                    this.game.showError(`¡Oops! Algo salió mal en la línea ${currentLineNum}. Revisa que las uniones y los paréntesis estén bien cerrados.`);
+                }
+            }
+        }
+
+        // --- SISTEMA GENERAL DE CONTROL DEL JUEGO (CORE) ---
+        class GameEngine {
+            constructor() {
+                this.editor = new CodeEditor();
+                this.world = new FarmWorld();
+                this.parser = new PythonParser(this);
+                
+                // Atributos de Progreso del Jugador
+                this.robotName = "Robby";
+                this.level = 1;
+                this.xp = 0;
+                this.coins = 15; // Capital semilla inicial
+                this.energy = 100;
+                this.maxEnergy = 100;
+                this.robotX = 1;
+                this.robotY = 1;
+
+                this.currentWorldIndex = 1;
+                this.failedAttempts = 0;
+                this.actionsPerfomedThisRun = [];
+
+                this.inventory = {
+                    semilla_zanahoria: 4,
+                    semilla_calabaza: 1,
+                    zanahoria: 0,
+                    calabaza: 0
+                };
+
+                this.achievements = [];
+                this.economy = {
+                    buySeed: (type, cost) => {
+                        if(this.coins >= cost) {
+                            this.coins -= cost;
+                            this.inventory[`semilla_${type}`]++;
+                            this.logAction(`🛒 Compraste 1 semilla de ${type}`);
+                            this.updateUI();
+                            this.saveProgress();
+                        } else {
+                            this.logAction("❌ No tienes suficientes monedas.");
+                        }
+                    },
+                    buyEnergy: () => {
+                        if(this.coins >= 10) {
+                            this.coins -= 10;
+                            this.energy = this.maxEnergy;
+                            this.logAction("⚡ Batería completamente recargada.");
+                            this.updateUI();
+                            this.saveProgress();
+                        }
+                    }
+                };
+            }
+
+            init() {
+                this.loadProgress();
+                this.changeWorld(this.currentWorldIndex);
+                this.updateUI();
+                this.animateParticles();
+            }
+
+            changeWorld(index) {
+                this.currentWorldIndex = parseInt(index);
+                document.getElementById('world-select').value = index;
+                const data = WORLD_DATA[this.currentWorldIndex];
+                
+                // Reset de validaciones por mundo
+                this.failedAttempts = 0;
+                document.getElementById('btn-sol').style.display = 'none';
+
+                // Lanzar Pantalla Animada de Carga Concepto
+                const overlay = document.getElementById('intro-overlay');
+                document.getElementById('intro-title').innerText = data.title;
+                document.getElementById('intro-desc').innerText = data.analog;
+                overlay.style.display = 'flex';
+                
+                setTimeout(() => {
+                    overlay.style.display = 'none';
+                }, 3500);
+
+                // Configurar editor con código por defecto
+                this.editor.setValue(data.baseCode);
+                this.world.unlockedSize = 5 + Math.floor(this.level / 3); // Desbloqueo progresivo visual del mapa
+                this.world.render(this.robotX, this.robotY);
+                this.updateUI();
+            }
+
+            logAction(msg) {
+                const logBox = document.getElementById('action-log');
+                logBox.innerHTML += `<div>${msg}</div>`;
+                logBox.scrollTop = logBox.scrollHeight;
+            }
+
+            printConsole(msg, isErr = false) {
+                const con = document.getElementById('console-output');
+                if (isErr) {
+                    con.innerHTML += `<div class="err-msg">⚠️ ${msg}</div>`;
+                } else {
+                    con.innerHTML += `<div>🤖 &gt; ${msg}</div>`;
+                }
+                con.scrollTop = con.scrollHeight;
+            }
+
+            showError(friendlyMsg) {
+                this.printConsole(friendlyMsg, true);
+            }
+
+            showHint() {
+                const hints = WORLD_DATA[this.currentWorldIndex].hints;
+                const index = Math.min(this.failedAttempts, hints.length - 1);
+                alert(`💡 PISTA PROGRESSIVA:\n${hints[index]}`);
+            }
+
+            showSolution() {
+                this.editor.setValue(WORLD_DATA[this.currentWorldIndex].solution);
+                this.logAction("🔑 Solución cargada en el editor.");
+            }
+
+            runCode() {
+                document.getElementById('console-output').innerHTML = '';
+                this.actionsPerfomedThisRun = [];
+                const code = this.editor.getValue();
+                this.parser.parseAndRun(code);
+            }
+
+            stopCode() {
+                this.logAction("⏹️ Ejecución detenida por el usuario.");
+            }
+
+            resetLevel() {
+                this.energy = this.maxEnergy;
+                this.robotX = 1;
+                this.robotY = 1;
+                this.world.initMap();
+                this.world.render(this.robotX, this.robotY);
+                this.updateUI();
+                this.logAction("🔄 Escenario reiniciado por completo.");
+            }
+
+            // Loop asíncrono secuencial para simular delay de ejecución visual (500ms)
+            async executeQueue(queue, finalVars) {
+                for(let step of queue) {
+                    if (this.energy <= 0) {
+                        this.showError("¡Batería Agotada! Compra recargas de energía en la tienda del mercado.");
+                        break;
+                    }
+
+                    this.energy -= 2; // Gasto por acción básica
+                    
+                    if (step.action === 'print') {
+                        // Resolver variables básicas en consola
+                        let outVal = step.val;
+                        if (finalVars.hasOwnProperty(step.val)) outVal = finalVars[step.val];
+                        this.printConsole(outVal);
+                    }
+                    else if (step.action === 'mover') {
+                        let dir = step.args[0];
+                        if (dir === 'este' && this.robotX < this.world.gridSize - 1) this.robotX++;
+                        if (dir === 'oeste' && this.robotX > 0) this.robotX--;
+                        if (dir === 'norte' && this.robotY > 0) this.robotY--;
+                        if (dir === 'sur' && this.robotY < this.world.gridSize - 1) this.robotY++;
+                        this.actionsPerfomedThisRun.push('mover');
+                        this.logAction(`🏃 Robot se movió al ${dir} (${this.robotX}, ${this.robotY})`);
+                    }
+                    else if (step.action === 'plantar') {
+                        let crop = step.args[0] || 'zanahoria';
+                        if (this.inventory[`semilla_${crop}`] > 0) {
+                            this.inventory[`semilla_${crop}`]--;
+                            this.world.mapData[this.robotX][this.robotY].crop = crop;
+                            this.world.mapData[this.robotX][this.robotY].growth = 0;
+                            this.actionsPerfomedThisRun.push('plantar');
+                            this.logAction(`🌱 Sembraste ${crop} en (${this.robotX}, ${this.robotY})`);
+                            
+                            // Forzar crecimiento simulado rápido para diversión del gameplay
+                            setTimeout(() => {
+                                if(this.world.mapData[this.robotX][this.robotY]) {
+                                    this.world.mapData[this.robotX][this.robotY].growth = 2;
+                                    this.world.render(this.robotX, this.robotY);
+                                }
+                            }, 1500);
+                        } else {
+                            this.logAction(`❌ No tienes semillas de ${crop}`);
+                        }
+                    }
+                    else if (step.action === 'cosechar') {
+                        let cell = this.world.mapData[this.robotX][this.robotY];
+                        if (cell.crop && cell.growth === 2) {
+                            this.inventory[cell.crop]++;
+                            this.logAction(`🥕 ¡Cosechaste una ${cell.crop} madura!`);
+                            cell.crop = null;
+                            this.actionsPerfomedThisRun.push('cosechar');
+                            this.gainXP(15);
+                            this.triggerParticles = true;
+                        } else {
+                            this.logAction("❌ Aquí no hay ningún cultivo maduro para cosechar.");
+                        }
+                    }
+                    else if (step.action === 'vender') {
+                        this.sellAllGoods();
+                    }
+                    // Módulos funciones
+                    else if (step.action === 'regar_todo') {
+                        this.actionsPerfomedThisRun.push('regar_todo');
+                        this.logAction("💦 Módulo Granja: Regando todos los sectores.");
+                    }
+                    else if (step.action === 'vender_todo') {
+                        this.sellAllGoods();
+                        this.actionsPerfomedThisRun.push('vender_todo');
+                    }
+
+                    this.world.render(this.robotX, this.robotY);
+                    this.updateUI();
+                    await new Promise(r => setTimeout(r, 500));
+                }
+
+                this.checkMissionsObjective(finalVars);
+            }
+
+            sellAllGoods() {
+                let gain = (this.inventory.zanahoria * 8) + (this.inventory.calabaza * 20);
+                if (gain > 0) {
+                    this.coins += gain;
+                    this.logAction(`💰 Mercado Central: Vendiste la cosecha por +${gain} monedas.`);
+                    this.inventory.zanahoria = 0;
+                    this.inventory.calabaza = 0;
+                    this.gainXP(10);
+                    this.updateUI();
+                } else {
+                    this.logAction("🪙 No tienes vegetales listos en tu mochila para vender.");
+                }
+            }
+
+            gainXP(amount) {
+                this.xp += amount;
+                if (this.xp >= this.level * 100) {
+                    this.xp -= this.level * 100;
+                    this.level++;
+                    this.logAction(`🎉 ¡Felicidades! Subiste al Nivel ${this.level}`);
+                    this.unlockAchievements("Robot Inteligente");
+                }
+            }
+
+            unlockAchievements(name) {
+                if(!this.achievements.includes(name)) {
+                    this.achievements.push(name);
+                    this.logAction(`🏆 Logro Desbloqueado: ${name}`);
+                }
+            }
+
+            checkMissionsObjective(finalVars) {
+                const currentWorld = WORLD_DATA[this.currentWorldIndex];
+                const consoleLogs = document.getElementById('console-output').innerText.split('\n').filter(Boolean);
+                
+                let success = currentWorld.checkSuccess(consoleLogs, finalVars, this.actionsPerfomedThisRun);
+
+                if (success) {
+                    this.printConsole("✨ ¡MISIÓN CUMPLIDA! Código correcto y verificado.", false);
+                    this.gainXP(50);
+                    this.coins += 20;
+                    this.unlockAchievements(`Maestro del Mundo ${this.currentWorldIndex}`);
+                    
+                    if (this.currentWorldIndex < 10) {
+                        setTimeout(() => {
+                            this.changeWorld(this.currentWorldIndex + 1);
+                        }, 2000);
+                    } else {
+                        alert("¡Has completado todos los mundos! Eres un programador experto en Python Automatizado.");
+                    }
+                } else {
+                    this.failedAttempts++;
+                    this.showError("El código se ejecutó pero no cumplió los objetivos exactos de la misión. ¡Inténtalo de nuevo!");
+                    if(this.failedAttempts >= 3) {
+                        document.getElementById('btn-sol').style.display = 'inline-block';
+                    }
+                }
+                this.saveProgress();
+                this.updateUI();
+            }
+
+            updateUI() {
+                // Perfil e Indicadores
+                document.getElementById('lbl-robot-name').innerText = this.robotName;
+                document.getElementById('lbl-level').innerText = `Nivel ${this.level}`;
+                document.getElementById('lbl-coins').innerText = this.coins;
+                document.getElementById('lbl-xp').innerText = `${this.xp} / ${this.level * 100}`;
+                
+                let xpPercent = (this.xp / (this.level * 100)) * 100;
+                document.getElementById('xp-fill').style.width = `${xpPercent}%`;
+
+                let energyPercent = (this.energy / this.maxEnergy) * 100;
+                document.getElementById('energy-fill').style.width = `${energyPercent}%`;
+                document.getElementById('energy-text').innerText = `BATERÍA: ${this.energy} / ${this.maxEnergy}`;
+
+                // Inventario Visual
+                const invBox = document.getElementById('inventory-ui');
+                invBox.innerHTML = `
+                    <div class="inv-item">🌱<br><small>S.Zan</small><span class="count">${this.inventory.semilla_zanahoria}</span></div>
+                    <div class="inv-item">🎃<br><small>S.Cal</small><span class="count">${this.inventory.semilla_calabaza}</span></div>
+                    <div class="inv-item">🥕<br><small>Zan</small><span class="count">${this.inventory.zanahoria}</span></div>
+                    <div class="inv-item">🎃<br><small>Cal</small><span class="count">${this.inventory.calabaza}</span></div>
+                `;
+
+                // Misiones Panel
+                const misBox = document.getElementById('mission-list');
+                const data = WORLD_DATA[this.currentWorldIndex];
+                misBox.innerHTML = `
+                    <div class="mission-item active">
+                        <strong>Objetivo Principal:</strong><br>
+                        ${data.title}<br>
+                        <small style="color:#aaa">Premio: 💰 20 | ⭐ 50 XP</small>
+                    </div>
+                `;
+
+                // Logros
+                const achBox = document.getElementById('achievements-list');
+                achBox.innerHTML = '';
+                this.achievements.forEach(a => {
+                    achBox.innerHTML += `<span class="achievement-badge">🏅 ${a}</span>`;
+                });
+            }
+
+            animateParticles() {
+                // Pequeño bucle estético de partículas usando requestAnimationFrame
+                if (this.triggerParticles) {
+                    this.world.ctx.fillStyle = "rgba(76, 175, 80, 0.4)";
+                    this.world.ctx.fillRect(Math.random()*this.world.canvas.width, Math.random()*this.world.canvas.height, 20, 20);
+                    setTimeout(()=>this.triggerParticles = false, 300);
+                }
+                requestAnimationFrame(() => this.animateParticles());
+            }
+
+            saveProgress() {
+                const saveData = {
+                    robotName: this.robotName,
+                    level: this.level,
+                    xp: this.xp,
+                    coins: this.coins,
+                    inventory: this.inventory,
+                    achievements: this.achievements,
+                    currentWorldIndex: this.currentWorldIndex
+                };
+                localStorage.setItem('robot_farm_save', JSON.stringify(saveData));
+            }
+
+            loadProgress() {
+                const raw = localStorage.getItem('robot_farm_save');
+                if (raw) {
+                    const data = JSON.parse(raw);
+                    this.robotName = data.robotName || "Robby";
+                    this.level = data.level || 1;
+                    this.xp = data.xp || 0;
+                    this.coins = data.coins || 0;
+                    this.inventory = data.inventory || this.inventory;
+                    this.achievements = data.achievements || [];
+                    this.currentWorldIndex = data.currentWorldIndex || 1;
+                    document.getElementById('name-modal').style.display = 'none';
+                }
+            }
+        }
+
+        // --- INSTANCIACIÓN INICIAL ---
+        const game = new GameEngine();
+
+        function startGame() {
+            const inputName = document.getElementById('robot-name-input').value.trim();
+            if(inputName) {
+                game.robotName = inputName;
+                document.getElementById('name-modal').style.display = 'none';
+                game.init();
+                game.saveProgress();
+            }
+        }
+
+        // Auto-detectar si ya hay partida
+        window.onload = () => {
+            if(localStorage.getItem('robot_farm_save')) {
+                game.init();
+            }
+        };
+    </script>
+</body>
+</html>
